@@ -1,3 +1,4 @@
+using proxy_simulator.Config;
 using proxy_simulator.Constants;
 using proxy_simulator.DTOs;
 using proxy_simulator.Interfaces;
@@ -122,7 +123,11 @@ namespace proxy_simulator.Services
                 {
                     case ChannelType.Telemetry:
                         await this._telemetryServiceAPI.StartStreamAsync(
-                            new DTOs.TelemetryApiDTO.StartStreamDTO { SimId = channel.SimId }
+                            new DTOs.TelemetryApiDTO.StartStreamDTO
+                            {
+                                SimId = channel.SimId,
+                                DroneId = GetDroneId(requestDto.deviceName)
+                            }
                         );
                         break;
 
@@ -233,6 +238,18 @@ namespace proxy_simulator.Services
         public async Task<IEnumerable<MultimediaApiDTO.ChannelDTO>> GetActiveStreamsAsync(CancellationToken ct = default)
         {
             return await this._multimediaServiceAPI.GetActiveStreamsAsync(ct);
+        }
+
+        // the drone's id in uav-manager
+        private string? GetDroneId(string deviceName)
+        {
+            string? droneId = AppConfig.Configuration.GetSection(ProgramConstants.DRONE_IDS_SECTION)[deviceName];
+            if (droneId is null)
+            {
+                this._logger.LogWarning(ServicesLogs.Device.DRONE_ID_MISSING, deviceName);
+            }
+
+            return droneId;
         }
     }
 }

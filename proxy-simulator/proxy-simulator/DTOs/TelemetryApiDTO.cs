@@ -19,6 +19,9 @@ namespace proxy_simulator.DTOs
             [Required(ErrorMessage = ServicesConstants.Telemetry.SIM_MISSING_ERROR)]
             [Range(1, int.MaxValue, ErrorMessage = ServicesConstants.Telemetry.SIM_POSITIVE_ERROR)]
             public int SimId { get; set; }
+
+            [JsonPropertyName("droneId")]
+            public string? DroneId { get; set; }
         }
         public class StopStreamDTO
         {
