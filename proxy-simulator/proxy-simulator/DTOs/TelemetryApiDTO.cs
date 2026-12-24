@@ -22,6 +22,12 @@ namespace proxy_simulator.DTOs
 
             [JsonPropertyName("droneId")]
             public string? DroneId { get; set; }
+
+            [JsonPropertyName("videoSeconds")]
+            public double? VideoSeconds { get; set; }
+
+            [JsonPropertyName("firstTelemetrySeconds")]
+            public double? FirstTelemetrySeconds { get; set; }
         }
         public class StopStreamDTO
         {
