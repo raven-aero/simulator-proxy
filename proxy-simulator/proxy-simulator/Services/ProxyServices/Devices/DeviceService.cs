@@ -1,6 +1,8 @@
+using proxy_simulator.Config;
 using proxy_simulator.Constants;
 using proxy_simulator.DTOs;
 using proxy_simulator.Interfaces;
+using proxy_simulator.ROs;
 using static proxy_simulator.Constants.ServicesConstants.SQlite;
 using static proxy_simulator.Constants.ServicesConstants.SQlite.ChannelType;
 using static proxy_simulator.DTOs.DevicesDTOs;
@@ -116,25 +118,34 @@ namespace proxy_simulator.Services
                 return channelToId; 
             }
 
-            foreach (ChannelSimInfo channel in deviceChannels)
+            SimulatorsRos.Multimedia.StartStreamResponse? video = null;
+
+            // the video starts first, because the telemetry needs its times
+            foreach (ChannelSimInfo channel in deviceChannels.OrderBy(c => c.Type == ChannelType.Telemetry))
             {
                 switch (channel.Type)
                 {
                     case ChannelType.Telemetry:
                         await this._telemetryServiceAPI.StartStreamAsync(
-                            new DTOs.TelemetryApiDTO.StartStreamDTO { SimId = channel.SimId }
+                            new DTOs.TelemetryApiDTO.StartStreamDTO
+                            {
+                                SimId = channel.SimId,
+                                DroneId = GetDroneId(requestDto.deviceName),
+                                VideoSeconds = video?.VideoSeconds,
+                                FirstTelemetrySeconds = video?.FirstTelemetrySeconds
+                            }
                         );
                         break;
 
                     case ChannelType.Multimedia:
-                        string rtspStream = await this._multimediaServiceAPI.StartStreamAsync(
+                        video = await this._multimediaServiceAPI.StartStreamAsync(
                             new DTOs.MultimediaApiDTO.StartStreamDTO { SimId = channel.SimId }
                         );
 
                         channelToId.Add(new RtspStreamToSimId
                         {
                             SimId = channel.SimId,
-                            rtspStream = rtspStream 
+                            rtspStream = video.RtspStream
                         });
                         break;
 
@@ -233,6 +244,18 @@ namespace proxy_simulator.Services
         public async Task<IEnumerable<MultimediaApiDTO.ChannelDTO>> GetActiveStreamsAsync(CancellationToken ct = default)
         {
             return await this._multimediaServiceAPI.GetActiveStreamsAsync(ct);
+        }
+
+        // the drone's id in uav-manager
+        private string? GetDroneId(string deviceName)
+        {
+            string? droneId = AppConfig.Configuration.GetSection(ProgramConstants.DRONE_IDS_SECTION)[deviceName];
+            if (droneId is null)
+            {
+                this._logger.LogWarning(ServicesLogs.Device.DRONE_ID_MISSING, deviceName);
+            }
+
+            return droneId;
         }
     }
 }

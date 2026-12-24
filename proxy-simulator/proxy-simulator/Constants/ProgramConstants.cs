@@ -2,6 +2,8 @@
 {
     public static class ProgramConstants
     {
+        public const string DRONE_IDS_SECTION = "DroneIds";
+
         public static class Logs
         {
             public static class LifeCycle

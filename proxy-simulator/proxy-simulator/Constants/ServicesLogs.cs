@@ -33,6 +33,9 @@ namespace proxy_simulator.Constants
 
             public const string UNKNOWN_CHANNEL_TYPE =
                 "Unknown channel type received: {ChannelType} (SimId: {SimId}) for device {DeviceName}";
+
+            public const string DRONE_ID_MISSING =
+                "No drone id for device {DeviceName} in appsettings.json. Its telemetry is sent without one.";
         }
 
         public static class Multimedia

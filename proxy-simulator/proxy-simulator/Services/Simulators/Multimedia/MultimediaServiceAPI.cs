@@ -68,7 +68,7 @@ namespace proxy_simulator.Services
             return true;
         }
 
-        public async Task<string> StartStreamAsync(MultimediaApiDTO.StartStreamDTO dto, CancellationToken ct = default)
+        public async Task<SimulatorsRos.Multimedia.StartStreamResponse> StartStreamAsync(MultimediaApiDTO.StartStreamDTO dto, CancellationToken ct = default)
         {
             var response = await _httpClient.PostAsJsonAsync(ServiceApi.START_STREAM_API, dto, ct);
             var serverResponse = await response.Content.ReadAsStringAsync(ct);
@@ -84,7 +84,7 @@ namespace proxy_simulator.Services
                 throw new InvalidOperationException(string.Format(ServicesLogs.Multimedia.EXC_START_STREAM_ERROR, dto.SimId));
 
             _logger.LogInformation(ServicesLogs.Multimedia.START_STREAM_SUCCESS, dto.SimId);
-            return serverRo.RtspStream;
+            return serverRo;
         }
 
         public async Task<bool> StopStreamAsync(MultimediaApiDTO.StopStreamDTO dto, CancellationToken ct = default)
