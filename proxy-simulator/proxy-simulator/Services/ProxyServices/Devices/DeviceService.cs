@@ -1,3 +1,4 @@
+using proxy_simulator.Config;
 using proxy_simulator.Constants;
 using proxy_simulator.DTOs;
 using proxy_simulator.Interfaces;
@@ -108,44 +109,50 @@ namespace proxy_simulator.Services
 
         public async Task<List<RtspStreamToSimId>> StartDeviceChanneles(DevicesDTOs.StartDeviceChanneles requestDto)
         {
-            var channelToId = new List<RtspStreamToSimId>();
-
             IEnumerable<ChannelSimInfo> deviceChannels = await this._dBService.GetChannelSimsByDeviceNameAsync(requestDto.deviceName);
             if (deviceChannels == null || !deviceChannels.Any())
             {
-                return channelToId; 
+                return new List<RtspStreamToSimId>();
             }
 
-            foreach (ChannelSimInfo channel in deviceChannels)
+            // started together, so the video and the telemetry stay in sync
+            RtspStreamToSimId?[] streams = await Task.WhenAll(
+                deviceChannels.Select(channel => StartChannelAsync(channel, requestDto.deviceName))
+            );
+
+            return streams.OfType<RtspStreamToSimId>().ToList();
+        }
+
+        private async Task<RtspStreamToSimId?> StartChannelAsync(ChannelSimInfo channel, string deviceName)
+        {
+            switch (channel.Type)
             {
-                switch (channel.Type)
-                {
-                    case ChannelType.Telemetry:
-                        await this._telemetryServiceAPI.StartStreamAsync(
-                            new DTOs.TelemetryApiDTO.StartStreamDTO { SimId = channel.SimId }
-                        );
-                        break;
-
-                    case ChannelType.Multimedia:
-                        string rtspStream = await this._multimediaServiceAPI.StartStreamAsync(
-                            new DTOs.MultimediaApiDTO.StartStreamDTO { SimId = channel.SimId }
-                        );
-
-                        channelToId.Add(new RtspStreamToSimId
+                case ChannelType.Telemetry:
+                    await this._telemetryServiceAPI.StartStreamAsync(
+                        new DTOs.TelemetryApiDTO.StartStreamDTO
                         {
                             SimId = channel.SimId,
-                            rtspStream = rtspStream 
-                        });
-                        break;
+                            DroneId = GetDroneId(deviceName)
+                        }
+                    );
+                    return null;
 
-                    default:
-                        this._logger.LogWarning(ServicesLogs.Device.UNKNOWN_CHANNEL_TYPE,
-                            channel.Type, channel.SimId, requestDto.deviceName);
-                        break;
-                }
+                case ChannelType.Multimedia:
+                    string rtspStream = await this._multimediaServiceAPI.StartStreamAsync(
+                        new DTOs.MultimediaApiDTO.StartStreamDTO { SimId = channel.SimId }
+                    );
+
+                    return new RtspStreamToSimId
+                    {
+                        SimId = channel.SimId,
+                        rtspStream = rtspStream
+                    };
+
+                default:
+                    this._logger.LogWarning(ServicesLogs.Device.UNKNOWN_CHANNEL_TYPE,
+                        channel.Type, channel.SimId, deviceName);
+                    return null;
             }
-
-            return channelToId;
         }
 
         public async Task<IEnumerable<string>> GetAllDevicesAsync()
@@ -233,6 +240,18 @@ namespace proxy_simulator.Services
         public async Task<IEnumerable<MultimediaApiDTO.ChannelDTO>> GetActiveStreamsAsync(CancellationToken ct = default)
         {
             return await this._multimediaServiceAPI.GetActiveStreamsAsync(ct);
+        }
+
+        // the drone's id in uav-manager
+        private string? GetDroneId(string deviceName)
+        {
+            string? droneId = AppConfig.Configuration.GetSection(ProgramConstants.DRONE_IDS_SECTION)[deviceName];
+            if (droneId is null)
+            {
+                this._logger.LogWarning(ServicesLogs.Device.DRONE_ID_MISSING, deviceName);
+            }
+
+            return droneId;
         }
     }
 }
